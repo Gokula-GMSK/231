@@ -1,0 +1,944 @@
+<!DOCTYPE html><html lang="en"><head><meta name="x-poe-datastore-behavior" content="local_only"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests; block-all-mixed-content;">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spin the Wheel!</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #FFF8F0;
+    --bg-secondary: #FFF0E0;
+    --text-primary: #2D1B0E;
+    --text-secondary: #5C3D1E;
+    --accent-red: #E02020;
+    --accent-gold: #FFB800;
+    --card-bg: #FFFFFF;
+    --card-border: #FFD680;
+    --input-bg: #FFFFFF;
+    --input-border: #E0C090;
+    --shadow: rgba(120, 60, 0, 0.12);
+    --tag-bg: #FFF3E0;
+    --tag-border: #FFD080;
+    --remove-btn: #D04030;
+    --winner-bg: rgba(255, 248, 240, 0.97);
+  }
+
+  html.dark {
+    --bg-primary: #1A1218;
+    --bg-secondary: #241A20;
+    --text-primary: #F5E6D8;
+    --text-secondary: #C8A882;
+    --accent-red: #FF4040;
+    --accent-gold: #FFC840;
+    --card-bg: #2A1E24;
+    --card-border: #4A352A;
+    --input-bg: #1E1519;
+    --input-border: #4A352A;
+    --shadow: rgba(0, 0, 0, 0.4);
+    --tag-bg: #3A2820;
+    --tag-border: #5A4030;
+    --remove-btn: #FF5050;
+    --winner-bg: rgba(26, 18, 24, 0.97);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(255, 184, 0, 0.08) 0%, transparent 50%),
+      radial-gradient(circle at 80% 70%, rgba(224, 32, 32, 0.06) 0%, transparent 50%);
+  }
+
+  .app-container {
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+  }
+
+  h1 {
+    font-family: 'Fredoka', cursive;
+    font-size: 2rem;
+    text-align: center;
+    background: linear-gradient(135deg, var(--accent-red), var(--accent-gold));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 1px;
+    text-shadow: none;
+    animation: titlePulse 3s ease-in-out infinite;
+  }
+
+  @keyframes titlePulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.03); }
+  }
+
+  .wheel-wrapper {
+    position: relative;
+    width: 100%;
+    max-width: 400px;
+    aspect-ratio: 1 / 1.18;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .wheel-container {
+    position: relative;
+    width: 100%;
+    padding-top: 100%;
+  }
+
+  canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Pointer triangle at top */
+  .pointer {
+    position: absolute;
+    top: -2px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0;
+    height: 0;
+    border-left: 18px solid transparent;
+    border-right: 18px solid transparent;
+    border-top: 38px solid var(--accent-red);
+    z-index: 10;
+    filter: drop-shadow(0 3px 6px rgba(0,0,0,0.3));
+    transition: filter 0.2s;
+  }
+
+  .pointer::after {
+    content: '';
+    position: absolute;
+    top: -38px;
+    left: -14px;
+    width: 0;
+    height: 0;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-top: 30px solid #FF5040;
+  }
+
+  /* Stand base */
+  .stand {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40%;
+    height: 16%;
+    background: linear-gradient(180deg, var(--accent-red), #B01010);
+    clip-path: polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%);
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+  }
+
+  .stand-base {
+    position: absolute;
+    bottom: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 46%;
+    height: 4%;
+    background: linear-gradient(180deg, #ddd, #bbb);
+    border-radius: 0 0 20px 20px;
+  }
+
+  .controls-card {
+    width: 100%;
+    background: var(--card-bg);
+    border: 2px solid var(--card-border);
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: 0 4px 20px var(--shadow);
+  }
+
+  .input-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .input-row input {
+    flex: 1;
+    padding: 12px 16px;
+    font-size: 16px;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    border: 2px solid var(--input-border);
+    border-radius: 12px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .input-row input:focus {
+    border-color: var(--accent-gold);
+  }
+
+  .input-row input::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.5;
+  }
+
+  .btn {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 16px;
+    border: none;
+    border-radius: 12px;
+    padding: 12px 20px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn:active {
+    transform: scale(0.96);
+  }
+
+  .btn-add {
+    background: linear-gradient(135deg, var(--accent-gold), #FF9800);
+    color: #2D1B0E;
+    box-shadow: 0 3px 10px rgba(255, 184, 0, 0.3);
+  }
+
+  .btn-add:hover {
+    box-shadow: 0 4px 16px rgba(255, 184, 0, 0.5);
+  }
+
+  .names-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    min-height: 20px;
+  }
+
+  .name-tag {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: var(--tag-bg);
+    border: 1.5px solid var(--tag-border);
+    border-radius: 30px;
+    font-weight: 700;
+    font-size: 14px;
+    animation: tagPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes tagPop {
+    0% { transform: scale(0); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .name-tag .color-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .name-tag .remove-x {
+    cursor: pointer;
+    color: var(--remove-btn);
+    font-weight: 800;
+    font-size: 16px;
+    line-height: 1;
+    padding: 0 2px;
+    opacity: 0.6;
+    transition: opacity 0.15s;
+  }
+
+  .name-tag .remove-x:hover {
+    opacity: 1;
+  }
+
+  .btn-spin {
+    width: 100%;
+    padding: 16px;
+    font-size: 20px;
+    font-family: 'Fredoka', cursive;
+    letter-spacing: 2px;
+    background: linear-gradient(135deg, var(--accent-red), #C01010);
+    color: #fff;
+    box-shadow: 0 4px 16px rgba(224, 32, 32, 0.35);
+    text-transform: uppercase;
+  }
+
+  .btn-spin:hover {
+    box-shadow: 0 6px 24px rgba(224, 32, 32, 0.5);
+  }
+
+  .btn-spin:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none !important;
+  }
+
+  .empty-msg {
+    text-align: center;
+    color: var(--text-secondary);
+    opacity: 0.6;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 6px 0;
+  }
+
+  /* Winner overlay */
+  .winner-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(0,0,0,0.5);
+    justify-content: center;
+    align-items: center;
+    animation: fadeIn 0.3s;
+  }
+
+  .winner-overlay.show {
+    display: flex;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .winner-card {
+    background: var(--winner-bg);
+    border-radius: 24px;
+    padding: 36px 32px;
+    text-align: center;
+    max-width: 340px;
+    width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: winnerBounce 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes winnerBounce {
+    0% { transform: scale(0.5) translateY(40px); opacity: 0; }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
+  }
+
+  .winner-card .trophy {
+    font-size: 56px;
+    margin-bottom: 12px;
+  }
+
+  .winner-card .label {
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+
+  .winner-card .name {
+    font-family: 'Fredoka', cursive;
+    font-size: 2rem;
+    background: linear-gradient(135deg, var(--accent-red), var(--accent-gold));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 24px;
+    word-break: break-word;
+  }
+
+  .winner-card .btn-close {
+    background: linear-gradient(135deg, var(--accent-gold), #FF9800);
+    color: #2D1B0E;
+    padding: 12px 36px;
+    font-size: 16px;
+    border-radius: 30px;
+  }
+
+  /* Confetti canvas */
+  #confettiCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 99;
+  }
+
+  /* History */
+  .history-section {
+    width: 100%;
+    background: var(--card-bg);
+    border: 2px solid var(--card-border);
+    border-radius: 20px;
+    padding: 16px 20px;
+    box-shadow: 0 4px 20px var(--shadow);
+  }
+
+  .history-title {
+    font-family: 'Fredoka', cursive;
+    font-size: 1rem;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .history-clear {
+    font-family: 'Nunito', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--remove-btn);
+    cursor: pointer;
+    background: none;
+    border: none;
+    opacity: 0.7;
+    transition: opacity 0.15s;
+  }
+
+  .history-clear:hover { opacity: 1; }
+
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 160px;
+    overflow-y: auto;
+  }
+
+  .history-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    background: var(--tag-bg);
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 14px;
+    animation: tagPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .history-item .hist-num {
+    font-family: 'Fredoka', cursive;
+    font-size: 12px;
+    color: var(--text-secondary);
+    opacity: 0.5;
+    min-width: 20px;
+  }
+
+  .history-item .hist-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .history-empty {
+    color: var(--text-secondary);
+    opacity: 0.4;
+    font-size: 13px;
+    text-align: center;
+    padding: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+  <h1>🎡 Spin the Wheel!</h1>
+
+  <div class="wheel-wrapper">
+    <div class="pointer"></div>
+    <div class="wheel-container">
+      <canvas id="wheelCanvas"></canvas>
+    </div>
+    <div class="stand"></div>
+    <div class="stand-base"></div>
+  </div>
+
+  <div class="controls-card">
+    <div class="input-row">
+      <input type="text" id="nameInput" placeholder="Enter a name..." maxlength="30">
+      <button class="btn btn-add" id="addBtn">Add</button>
+    </div>
+    <div class="names-list" id="namesList"></div>
+    <button class="btn btn-spin" id="spinBtn" disabled="">SPIN!</button>
+  </div>
+
+  <div class="history-section" id="historySection" style="display:none;">
+    <div class="history-title">
+      <span>🏆 Winners</span>
+      <button class="history-clear" id="clearHistoryBtn">Clear</button>
+    </div>
+    <div class="history-list" id="historyList">
+      <div class="history-empty">No winners yet</div>
+    </div>
+  </div>
+</div>
+
+<div class="winner-overlay" id="winnerOverlay">
+  <div class="winner-card">
+    <div class="trophy">🎉</div>
+    <div class="label">Winner</div>
+    <div class="name" id="winnerName"></div>
+    <button class="btn btn-close" id="closeWinnerBtn">Awesome!</button>
+  </div>
+</div>
+
+<canvas id="confettiCanvas"></canvas>
+
+<script>
+(function() {
+  // Dark mode detection
+  if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    document.documentElement.classList.add('dark');
+  }
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+    if (event.matches) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    drawWheel();
+  });
+
+  const SEGMENT_COLORS = [
+    '#E02020', '#FF6B00', '#FF9800', '#FFC107',
+    '#FFEB3B', '#CDDC39', '#8BC34A', '#4CAF50',
+    '#009688', '#00BCD4', '#2196F3', '#3F51B5',
+    '#673AB7', '#9C27B0', '#E91E63', '#F44336'
+  ];
+
+  const BORDER_RED = '#D01818';
+  const BORDER_GOLD = '#FFB800';
+
+  let names = [];
+  let history = [];
+  let currentAngle = 0;
+  let spinning = false;
+  let animationId = null;
+
+  const canvas = document.getElementById('wheelCanvas');
+  const ctx = canvas.getContext('2d');
+  const nameInput = document.getElementById('nameInput');
+  const addBtn = document.getElementById('addBtn');
+  const spinBtn = document.getElementById('spinBtn');
+  const namesList = document.getElementById('namesList');
+  const winnerOverlay = document.getElementById('winnerOverlay');
+  const winnerName = document.getElementById('winnerName');
+  const closeWinnerBtn = document.getElementById('closeWinnerBtn');
+  const historySection = document.getElementById('historySection');
+  const historyList = document.getElementById('historyList');
+  const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const size = Math.min(rect.width, rect.height);
+    canvas.width = size * 2;
+    canvas.height = size * 2;
+    canvas.style.width = size + 'px';
+    canvas.style.height = size + 'px';
+    drawWheel();
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+
+  function getSegmentColor(i) {
+    return SEGMENT_COLORS[i % SEGMENT_COLORS.length];
+  }
+
+  function drawWheel() {
+    const w = canvas.width;
+    const h = canvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const outerR = Math.min(cx, cy) - 4;
+    const borderWidth = outerR * 0.08;
+    const dotR = borderWidth * 0.22;
+    const innerR = outerR - borderWidth;
+    const hubR = outerR * 0.14;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Outer border ring — gold then red
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+    ctx.fillStyle = BORDER_GOLD;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, outerR - borderWidth * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = BORDER_RED;
+    ctx.fill();
+
+    // White dots around border
+    const numDots = names.length > 0 ? Math.max(names.length * 3, 20) : 20;
+    const dotRadius = outerR - borderWidth * 0.55;
+    for (let i = 0; i < numDots; i++) {
+      const a = (i / numDots) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * dotRadius, cy + Math.sin(a) * dotRadius, dotR, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+    }
+
+    // Inner circle clip for segments
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+    ctx.clip();
+
+    if (names.length === 0) {
+      // Empty state — rainbow placeholder
+      const placeholderCount = 12;
+      for (let i = 0; i < placeholderCount; i++) {
+        const startA = currentAngle + (i / placeholderCount) * Math.PI * 2;
+        const endA = currentAngle + ((i + 1) / placeholderCount) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, innerR, startA, endA);
+        ctx.closePath();
+        ctx.fillStyle = getSegmentColor(i);
+        ctx.globalAlpha = 0.4;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Divider line
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(startA) * innerR, cy + Math.sin(startA) * innerR);
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    } else {
+      const n = names.length;
+      const sliceAngle = (Math.PI * 2) / n;
+
+      for (let i = 0; i < n; i++) {
+        const startA = currentAngle + i * sliceAngle;
+        const endA = startA + sliceAngle;
+
+        // Fill segment
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, innerR, startA, endA);
+        ctx.closePath();
+        ctx.fillStyle = getSegmentColor(i);
+        ctx.fill();
+
+        // Divider line
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(startA) * innerR, cy + Math.sin(startA) * innerR);
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Name text
+        ctx.save();
+        const textAngle = startA + sliceAngle / 2;
+        const textR = innerR * 0.62;
+        ctx.translate(cx + Math.cos(textAngle) * textR, cy + Math.sin(textAngle) * textR);
+        ctx.rotate(textAngle + (textAngle > Math.PI / 2 && textAngle < Math.PI * 1.5 ? Math.PI : 0));
+
+        const maxFontSize = Math.min(sliceAngle * innerR * 0.22, 28);
+        const fontSize = Math.max(10, maxFontSize);
+        ctx.font = `bold ${fontSize}px 'Nunito', sans-serif`;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,0.4)';
+        ctx.shadowBlur = 3;
+        ctx.shadowOffsetX = 1;
+        ctx.shadowOffsetY = 1;
+
+        let displayName = names[i];
+        const maxWidth = innerR * 0.45;
+        if (ctx.measureText(displayName).width > maxWidth) {
+          while (displayName.length > 1 && ctx.measureText(displayName + '…').width > maxWidth) {
+            displayName = displayName.slice(0, -1);
+          }
+          displayName += '…';
+        }
+        ctx.fillText(displayName, 0, 0);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+
+    // Center hub
+    const gradient = ctx.createRadialGradient(cx, cy, hubR * 0.2, cx, cy, hubR);
+    gradient.addColorStop(0, '#FFD060');
+    gradient.addColorStop(0.7, '#E08020');
+    gradient.addColorStop(1, '#B04010');
+    ctx.beginPath();
+    ctx.arc(cx, cy, hubR, 0, Math.PI * 2);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    ctx.strokeStyle = '#2D1B0E';
+    ctx.lineWidth = hubR * 0.15;
+    ctx.stroke();
+
+    // Hub inner silver circle
+    ctx.beginPath();
+    ctx.arc(cx, cy, hubR * 0.35, 0, Math.PI * 2);
+    const silverGrad = ctx.createRadialGradient(cx - hubR * 0.1, cy - hubR * 0.1, 0, cx, cy, hubR * 0.35);
+    silverGrad.addColorStop(0, '#E8E8E8');
+    silverGrad.addColorStop(1, '#A0A0A0');
+    ctx.fillStyle = silverGrad;
+    ctx.fill();
+  }
+
+  function addName() {
+    const val = nameInput.value.trim();
+    if (!val) return;
+    if (names.length >= 16) return;
+    names.push(val);
+    nameInput.value = '';
+    updateUI();
+    nameInput.focus();
+  }
+
+  function removeName(index) {
+    if (spinning) return;
+    names.splice(index, 1);
+    updateUI();
+  }
+
+  function updateUI() {
+    // Render name tags
+    namesList.innerHTML = '';
+    if (names.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-msg';
+      empty.textContent = 'Add at least 2 names to spin!';
+      namesList.appendChild(empty);
+    } else {
+      names.forEach(function(name, i) {
+        const tag = document.createElement('div');
+        tag.className = 'name-tag';
+
+        const dot = document.createElement('span');
+        dot.className = 'color-dot';
+        dot.style.background = getSegmentColor(i);
+        tag.appendChild(dot);
+
+        const txt = document.createElement('span');
+        txt.textContent = name;
+        tag.appendChild(txt);
+
+        const x = document.createElement('span');
+        x.className = 'remove-x';
+        x.textContent = '×';
+        x.addEventListener('click', function() { removeName(i); });
+        tag.appendChild(x);
+
+        namesList.appendChild(tag);
+      });
+    }
+
+    spinBtn.disabled = names.length < 2 || spinning;
+    drawWheel();
+  }
+
+  function spin() {
+    if (spinning || names.length < 2) return;
+    spinning = true;
+    spinBtn.disabled = true;
+
+    const totalSpins = 4 + Math.random() * 4; // 4-8 full rotations
+    const targetAngle = totalSpins * Math.PI * 2 + Math.random() * Math.PI * 2;
+    const duration = 4000 + Math.random() * 2000;
+    const startAngle = currentAngle;
+    const startTime = performance.now();
+
+    function easeOutQuart(t) {
+      return 1 - Math.pow(1 - t, 4);
+    }
+
+    function animate(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const easedProgress = easeOutQuart(progress);
+
+      currentAngle = startAngle + targetAngle * easedProgress;
+      drawWheel();
+
+      if (progress < 1) {
+        animationId = requestAnimationFrame(animate);
+      } else {
+        spinning = false;
+        spinBtn.disabled = false;
+
+        // Determine winner: pointer is at top (angle = -PI/2 or 3PI/2)
+        const n = names.length;
+        const sliceAngle = (Math.PI * 2) / n;
+        // The pointer is at the top, which is -PI/2 from the standard 0 angle
+        // We need to find which segment the pointer lands on
+        const pointerAngle = -Math.PI / 2;
+        let normalizedAngle = (pointerAngle - currentAngle) % (Math.PI * 2);
+        if (normalizedAngle < 0) normalizedAngle += Math.PI * 2;
+        const winnerIndex = Math.floor(normalizedAngle / sliceAngle);
+        const winner = names[winnerIndex % n];
+
+        // Add to history
+        history.unshift({ name: winner, color: getSegmentColor(winnerIndex % n) });
+        if (history.length > 20) history.pop();
+        updateHistory();
+
+        // Show winner
+        setTimeout(function() {
+          showWinner(winner);
+        }, 300);
+      }
+    }
+
+    animationId = requestAnimationFrame(animate);
+  }
+
+  function showWinner(name) {
+    winnerName.textContent = name;
+    winnerOverlay.classList.add('show');
+    launchConfetti();
+  }
+
+  function closeWinner() {
+    winnerOverlay.classList.remove('show');
+  }
+
+  function updateHistory() {
+    historySection.style.display = history.length > 0 ? 'block' : 'none';
+    historyList.innerHTML = '';
+    if (history.length === 0) {
+      historyList.innerHTML = '<div class="history-empty">No winners yet</div>';
+      return;
+    }
+    history.forEach(function(item, i) {
+      const row = document.createElement('div');
+      row.className = 'history-item';
+
+      const num = document.createElement('span');
+      num.className = 'hist-num';
+      num.textContent = '#' + (i + 1);
+      row.appendChild(num);
+
+      const dot = document.createElement('span');
+      dot.className = 'hist-dot';
+      dot.style.background = item.color;
+      row.appendChild(dot);
+
+      const txt = document.createElement('span');
+      txt.textContent = item.name;
+      row.appendChild(txt);
+
+      historyList.appendChild(row);
+    });
+  }
+
+  // Confetti
+  function launchConfetti() {
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const cCtx = confettiCanvas.getContext('2d');
+    confettiCanvas.width = window.innerWidth * 2;
+    confettiCanvas.height = window.innerHeight * 2;
+    confettiCanvas.style.width = window.innerWidth + 'px';
+    confettiCanvas.style.height = window.innerHeight + 'px';
+
+    const pieces = [];
+    const colors = ['#E02020', '#FF6B00', '#FFB800', '#FFEB3B', '#4CAF50', '#2196F3', '#9C27B0', '#E91E63'];
+
+    for (let i = 0; i < 150; i++) {
+      pieces.push({
+        x: Math.random() * confettiCanvas.width,
+        y: -Math.random() * confettiCanvas.height * 0.5,
+        w: 8 + Math.random() * 12,
+        h: 6 + Math.random() * 10,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vx: (Math.random() - 0.5) * 8,
+        vy: 4 + Math.random() * 8,
+        rotation: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.2,
+        opacity: 1
+      });
+    }
+
+    let frame = 0;
+    const maxFrames = 180;
+
+    function drawConfetti() {
+      cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      frame++;
+
+      let alive = false;
+      pieces.forEach(function(p) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.15;
+        p.rotation += p.rotSpeed;
+        if (frame > maxFrames * 0.6) {
+          p.opacity -= 0.02;
+        }
+        if (p.opacity <= 0) return;
+        alive = true;
+
+        cCtx.save();
+        cCtx.translate(p.x, p.y);
+        cCtx.rotate(p.rotation);
+        cCtx.globalAlpha = Math.max(0, p.opacity);
+        cCtx.fillStyle = p.color;
+        cCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        cCtx.restore();
+      });
+
+      if (alive && frame < maxFrames) {
+        requestAnimationFrame(drawConfetti);
+      } else {
+        cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+    }
+
+    requestAnimationFrame(drawConfetti);
+  }
+
+  // Event listeners
+  addBtn.addEventListener('click', addName);
+  nameInput.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') addName();
+  });
+  spinBtn.addEventListener('click', spin);
+  closeWinnerBtn.addEventListener('click', closeWinner);
+  winnerOverlay.addEventListener('click', function(e) {
+    if (e.target === winnerOverlay) closeWinner();
+  });
+  clearHistoryBtn.addEventListener('click', function() {
+    history = [];
+    updateHistory();
+  });
+
+  // Initialize
+  resizeCanvas();
+  updateUI();
+})();
+</script>
+
+
+
+</body></html>
